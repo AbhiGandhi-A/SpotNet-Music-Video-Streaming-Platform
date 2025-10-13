@@ -51,7 +51,8 @@ def get_db_connection():
         user=os.environ.get("PGUSER"),
         password=os.environ.get("PGPASSWORD"),
         dbname=os.environ.get("PGDATABASE"),
-        sslmode="require"
+        sslmode="require",
+        cursor_factory=psycopg2.extras.RealDictCursor  # <<< THIS MAKES rows dicts
     )
 
 # Routes
