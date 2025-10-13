@@ -622,13 +622,59 @@ def view_movie(movie_id):
     finally:
         connection.close()
 
+# @app.route('/song/<int:song_id>', methods=['GET'])
+# def view_song(song_id):
+#     try:
+#         connection = get_db_connection()
+
+#         # Fetch the song details and associated movie information
+#         with connection.cursor(pymysql.cursors.DictCursor) as cursor:
+#             cursor.execute("""
+#                 SELECT songs.*, movies.title AS movie_title 
+#                 FROM songs 
+#                 JOIN movies ON songs.movie_id = movies.id
+#                 WHERE songs.id = %s
+#             """, (song_id,))
+#             song = cursor.fetchone()
+
+#         if song is None:
+#             return "Song not found", 404
+
+#         # Fetch movie poster (thumbnail)
+#         with connection.cursor(pymysql.cursors.DictCursor) as cursor:
+#             cursor.execute("SELECT thumbnail FROM movies WHERE id = %s", (song['movie_id'],))
+#             movie_thumbnail = cursor.fetchone()
+
+#         # Handle thumbnail (poster) encoding
+#         if movie_thumbnail and movie_thumbnail['thumbnail']:
+#             movie_poster = base64.b64encode(movie_thumbnail['thumbnail']).decode('utf-8')
+#         else:
+#             movie_poster = None
+
+#         # Define the external drive path to the song file
+#         song_file_path = os.path.join("G:\\Movies", song['file_path'])
+
+#         return render_template('view_song.html', song=song, movie_poster=movie_poster, song_file_path=song_file_path)
+
+#     except pymysql.MySQLError as e:
+#         # Handle any database errors
+#         print(f"Database error: {e}")
+#         return "Database error occurred", 500
+#     finally:
+#         if connection:
+#             connection.close()
+
+from psycopg2 import OperationalError, extras
+
 @app.route('/song/<int:song_id>', methods=['GET'])
 def view_song(song_id):
+    connection = None
     try:
+        # Connect to PostgreSQL
         connection = get_db_connection()
 
         # Fetch the song details and associated movie information
-        with connection.cursor(pymysql.cursors.DictCursor) as cursor:
+        with connection.cursor(cursor_factory=extras.RealDictCursor) as cursor:
             cursor.execute("""
                 SELECT songs.*, movies.title AS movie_title 
                 FROM songs 
@@ -641,28 +687,37 @@ def view_song(song_id):
             return "Song not found", 404
 
         # Fetch movie poster (thumbnail)
-        with connection.cursor(pymysql.cursors.DictCursor) as cursor:
+        with connection.cursor(cursor_factory=extras.RealDictCursor) as cursor:
             cursor.execute("SELECT thumbnail FROM movies WHERE id = %s", (song['movie_id'],))
             movie_thumbnail = cursor.fetchone()
 
         # Handle thumbnail (poster) encoding
-        if movie_thumbnail and movie_thumbnail['thumbnail']:
-            movie_poster = base64.b64encode(movie_thumbnail['thumbnail']).decode('utf-8')
-        else:
-            movie_poster = None
+        movie_poster = (
+            base64.b64encode(movie_thumbnail['thumbnail']).decode('utf-8')
+            if movie_thumbnail and movie_thumbnail['thumbnail']
+            else None
+        )
 
         # Define the external drive path to the song file
         song_file_path = os.path.join("G:\\Movies", song['file_path'])
 
-        return render_template('view_song.html', song=song, movie_poster=movie_poster, song_file_path=song_file_path)
+        return render_template(
+            'view_song.html',
+            song=song,
+            movie_poster=movie_poster,
+            song_file_path=song_file_path
+        )
 
-    except pymysql.MySQLError as e:
-        # Handle any database errors
-        print(f"Database error: {e}")
-        return "Database error occurred", 500
+    except OperationalError as e:
+        print(f"Database connection error: {e}")
+        return "Database connection error occurred", 500
+    except Exception as e:
+        print(f"Unexpected error: {e}")
+        return "Unexpected error occurred", 500
     finally:
         if connection:
             connection.close()
+
 
 
 @app.route('/admin/add_movie', methods=['GET', 'POST'])
