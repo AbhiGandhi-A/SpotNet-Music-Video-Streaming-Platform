@@ -22,6 +22,8 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
+import psycopg2
+import psycopg2.extras
 
 app = Flask(__name__)
 app.secret_key = "spotnet"
@@ -33,15 +35,24 @@ EXTERNAL_HDD_PATH = 'G:\\Spotnet'
 
 
 # Database connection
-def get_db_connection():
-    return pymysql.connect(
-        host='127.0.0.1',
-        user='root',
-        password='',
-        database='spotnet',
-        cursorclass=pymysql.cursors.DictCursor
-    )
+# def get_db_connection():
+#     return pymysql.connect(
+#         host='127.0.0.1',
+#         user='root',
+#         password='',
+#         database='spotnet',
+#         cursorclass=pymysql.cursors.DictCursor
+#     )
 
+
+def get_db_connection():
+    return psycopg2.connect(
+        host=os.environ.get("PGHOST"),
+        user=os.environ.get("PGUSER"),
+        password=os.environ.get("PGPASSWORD"),
+        dbname=os.environ.get("PGDATABASE"),
+        sslmode="require"
+    )
 
 # Routes
 
