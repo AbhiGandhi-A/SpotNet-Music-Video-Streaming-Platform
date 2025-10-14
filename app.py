@@ -68,6 +68,7 @@ messages_col = db.messages
 notifications_col = db.notifications
 carousel_images_col = db.carousel_images
 chat_rooms_col = db.chat_rooms
+counters_col = db.counters
 
 # -----------------------------------------
 # Helpers - Counters & Indexes
@@ -2053,8 +2054,6 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     # eventlet is used automatically if installed
     socketio.run(app, host="0.0.0.0", port=port)
-
-
 
 
 
