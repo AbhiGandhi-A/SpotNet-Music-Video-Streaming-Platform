@@ -34,7 +34,7 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "spotnet")
 app.config["SESSION_PERMANENT"] = False
 CORS(app)
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")  # eventlet/gevent disabled
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
 
 # Media root path – use an env var on Render; default to ./media
 MEDIA_ROOT = os.environ.get("MEDIA_ROOT", "./media")
@@ -68,7 +68,6 @@ messages_col = db.messages
 notifications_col = db.notifications
 carousel_images_col = db.carousel_images
 chat_rooms_col = db.chat_rooms
-counters_col = db.counters
 
 # -----------------------------------------
 # Helpers - Counters & Indexes
@@ -138,9 +137,9 @@ def find_user_by_id(user_id: int):
 def has_active_subscription(user_id: int) -> bool:
     if not user_id:
         return False
-    now_date = datetime.utcnow().date()
+    now_dt = datetime.utcnow()
     sub = user_subscriptions_col.find_one(
-        {"user_id": user_id, "end_date": {"$gte": now_date}}
+        {"user_id": user_id, "end_date": {"$gte": now_dt}}
     )
     return sub is not None
 
@@ -381,7 +380,7 @@ def purchase_subscription():
             flash("Invalid subscription selected.", "error")
             return redirect(url_for('purchase_subscription'))
 
-        start_date = datetime.utcnow().date()
+        start_date = datetime.utcnow()
         end_date = start_date + timedelta(days=int(sub_doc.get('duration_days', 0)))
 
         user_subscriptions_col.insert_one({
@@ -412,9 +411,9 @@ def subscription_page(username):
     if not user:
         return render_template('subscription_page.html', username=username, current_subscription=None, past_subscriptions=[], subscriptions=[])
 
-    now_date = datetime.utcnow().date()
+    now_dt = datetime.utcnow()
     current_subscription = db.user_subscriptions.aggregate([
-        {"$match": {"user_id": user["id"], "end_date": {"$gte": now_date}}},
+        {"$match": {"user_id": user["id"], "end_date": {"$gte": now_dt}}},
         {"$lookup": {"from": "subscriptions", "localField": "subscription_id", "foreignField": "id", "as": "sub"}},
         {"$unwind": {"path": "$sub", "preserveNullAndEmptyArrays": True}},
         {"$sort": {"start_date": -1}},
@@ -424,7 +423,7 @@ def subscription_page(username):
     current_subscription = next(iter(current_subscription), None)
 
     past_subscriptions = list(db.user_subscriptions.aggregate([
-        {"$match": {"user_id": user["id"], "end_date": {"$lt": now_date}}},
+        {"$match": {"user_id": user["id"], "end_date": {"$lt": now_dt}}},
         {"$lookup": {"from": "subscriptions", "localField": "subscription_id", "foreignField": "id", "as": "sub"}},
         {"$unwind": {"path": "$sub", "preserveNullAndEmptyArrays": True}},
         {"$sort": {"end_date": -1}},
@@ -639,7 +638,7 @@ def add_movie():
             "category": category_name,
             "region_id": region_id,
             "language": language,
-            "release_date": datetime.strptime(release_date, "%Y-%m-%d").date() if release_date else None
+            "release_date": datetime.strptime(release_date, "%Y-%m-%d") if release_date else None
         })
 
         flash("Movie added successfully!")
@@ -690,7 +689,7 @@ def add_song():
             "category": category,
             "file_path": song_file_path,
             "language": language,
-            "release_date": datetime.strptime(release_date, "%Y-%m-%d").date() if release_date else None
+            "release_date": datetime.strptime(release_date, "%Y-%m-%d") if release_date else None
         })
 
         flash("Song added successfully!", "success")
@@ -966,7 +965,7 @@ def movies_page():
         query["language"] = language
     if release_date:
         try:
-            query["release_date"] = datetime.strptime(release_date, "%Y-%m-%d").date()
+            query["release_date"] = datetime.strptime(release_date, "%Y-%m-%d")
         except Exception:
             pass
 
@@ -993,7 +992,7 @@ def songs_page():
         query["language"] = language
     if release_date:
         try:
-            query["release_date"] = datetime.strptime(release_date, "%Y-%m-%d").date()
+            query["release_date"] = datetime.strptime(release_date, "%Y-%m-%d")
         except Exception:
             pass
 
@@ -1536,7 +1535,7 @@ def register():
                 flash("All fields are required!")
                 return redirect(url_for('register'))
 
-            dob_date = datetime.strptime(dob, "%Y-%m-%d").date()
+            dob_dt = datetime.strptime(dob, "%Y-%m-%d")
             img_data = profile_image.read()
             new_user_id = get_next_sequence("users")
 
@@ -1545,7 +1544,7 @@ def register():
                 "name": name,
                 "username": username,
                 "password": password,  # NOTE: Consider hashing in production
-                "dob": dob_date,
+                "dob": dob_dt,         # datetime, not date
                 "email": email,
                 "profile_image": Binary(img_data),
                 "session_active": 0,
@@ -1554,7 +1553,7 @@ def register():
             })
 
             # Free trial subscription (id=1 must exist in subscriptions for pricing semantics; not required here)
-            start_date = datetime.utcnow().date()
+            start_date = datetime.utcnow()
             end_date = start_date + timedelta(days=7)
             user_subscriptions_col.insert_one({
                 "id": get_next_sequence("user_subscriptions"),
@@ -1589,7 +1588,7 @@ def login():
             session['user_id'] = user['id']
 
             # active subscription
-            sub = user_subscriptions_col.find_one({"user_id": user["id"], "end_date": {"$gte": datetime.utcnow().date()}}, sort=[("end_date", DESCENDING)])
+            sub = user_subscriptions_col.find_one({"user_id": user["id"], "end_date": {"$gte": datetime.utcnow()}}, sort=[("end_date", DESCENDING)])
             if sub:
                 session['subscription_end_date'] = sub['end_date'].strftime("%a, %d %b %Y %H:%M:%S GMT")
 
@@ -1633,8 +1632,7 @@ def edit_profile(username):
         dob = request.form['dob']
         email = request.form['email']
         profile_image = request.files.get('profile_image')
-
-        update = {"name": name, "dob": datetime.strptime(dob, "%Y-%m-%d").date(), "email": email}
+        update = {"name": name, "dob": datetime.strptime(dob, "%Y-%m-%d"), "email": email}
         if profile_image:
             update["profile_image"] = Binary(profile_image.read())
 
@@ -1658,7 +1656,14 @@ def dashboard():
         return redirect(url_for('login'))
 
     dob_date = user.get('dob')
-    age = (datetime.utcnow().date() - dob_date).days // 365 if dob_date else 0
+    if dob_date:
+        if isinstance(dob_date, datetime):
+            dob_date_val = dob_date.date()
+        else:
+            dob_date_val = dob_date  # already a date
+    else:
+        dob_date_val = None
+    age = (datetime.utcnow().date() - dob_date_val).days // 365 if dob_date_val else 0
 
     category = request.args.get('category', 'normal')
     if age >= 18:
@@ -1691,7 +1696,13 @@ def dashboard():
     # sections
     movie_sections = {}
     today = datetime.utcnow().date()
-    new_release_movies = [m for m in movies if m.get('release_date') and (today - m['release_date']).days <= 30]
+    new_release_movies = []
+    for m in movies:
+        rd = m.get('release_date')
+        if rd:
+            rd_date = rd.date() if isinstance(rd, datetime) else rd
+            if (today - rd_date).days <= 30:
+                new_release_movies.append(m)
     if new_release_movies:
         movie_sections['New Releases'] = new_release_movies
 
