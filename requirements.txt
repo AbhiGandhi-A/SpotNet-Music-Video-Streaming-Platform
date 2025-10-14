@@ -30,6 +30,11 @@ psycopg2
 scikit-learn~=1.6.0
 python-dotenv
 psycopg2-binary
+eventlet==0.35.2
+pymongo==4.10.1
+dnspython
+python-dotenv
+
 
 
 
