@@ -1,4 +1,3 @@
-# app.py
 import os
 import base64
 import time
@@ -8,7 +7,6 @@ from datetime import datetime, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from mimetypes import guess_type
-
 from flask import (
     Flask,
     render_template,
@@ -22,10 +20,9 @@ from flask import (
     session,
 )
 from flask_cors import CORS
-from flask_socketio import SocketIO, emit, join_room, leave_room, request as sio_request
+from flask_socketio import SocketIO, emit, join_room, leave_room
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-
 from pymongo import MongoClient, ReturnDocument, ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
 from bson.binary import Binary
@@ -33,11 +30,9 @@ from bson.binary import Binary
 # -----------------------------------------
 # App & Config
 # -----------------------------------------
-
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "spotnet")
 app.config["SESSION_PERMANENT"] = False
-
 CORS(app)
 socketio = SocketIO(app, cors_allowed_origins="*")  # eventlet/gevent driven on Render
 
@@ -47,10 +42,8 @@ MEDIA_ROOT = os.environ.get("MEDIA_ROOT", "./media")
 # -----------------------------------------
 # MongoDB Setup
 # -----------------------------------------
-
 MONGODB_URI = os.environ.get("MONGODB_URI", "mongodb://127.0.0.1:27017")
 MONGODB_DB = os.environ.get("MONGODB_DB", "spotnet")
-
 mongo_client = MongoClient(MONGODB_URI)
 db = mongo_client[MONGODB_DB]
 
@@ -80,7 +73,6 @@ counters_col = db.counters
 # -----------------------------------------
 # Helpers - Counters & Indexes
 # -----------------------------------------
-
 def get_next_sequence(name: str) -> int:
     doc = counters_col.find_one_and_update(
         {"_id": name},
@@ -89,6 +81,7 @@ def get_next_sequence(name: str) -> int:
         return_document=ReturnDocument.AFTER
     )
     return int(doc["seq"])
+
 
 def ensure_indexes():
     # Ensure unique numeric IDs
@@ -128,17 +121,19 @@ def ensure_indexes():
     movies_col.create_index([("category", ASCENDING)])
     songs_col.create_index([("movie_id", ASCENDING)])
 
+
 ensure_indexes()
 
 # -----------------------------------------
 # Utility functions
 # -----------------------------------------
-
 def find_user_by_username(username: str):
     return users_col.find_one({"username": username})
 
+
 def find_user_by_id(user_id: int):
     return users_col.find_one({"id": user_id})
+
 
 def has_active_subscription(user_id: int) -> bool:
     if not user_id:
@@ -148,6 +143,7 @@ def has_active_subscription(user_id: int) -> bool:
         {"user_id": user_id, "end_date": {"$gte": now_date}}
     )
     return sub is not None
+
 
 def base64ify(binary_value) -> str:
     if not binary_value:
@@ -159,6 +155,7 @@ def base64ify(binary_value) -> str:
         if isinstance(binary_value, (bytes, bytearray)):
             return base64.b64encode(bytes(binary_value)).decode("utf-8")
         return ""
+
 
 def upsert_user_activity(user_id: int, movie_id: int = None, activity_type: str = "play", song_id: int = None):
     filter_q = {"user_id": user_id, "timestamp": {"$exists": True}}
@@ -184,11 +181,14 @@ def upsert_user_activity(user_id: int, movie_id: int = None, activity_type: str 
             "timestamp": now_ts,
         })
 
+
 def get_movie_by_id(movie_id: int):
     return movies_col.find_one({"id": movie_id})
 
+
 def get_song_by_id(song_id: int):
     return songs_col.find_one({"id": song_id})
+
 
 def int_or_none(value):
     try:
@@ -199,7 +199,6 @@ def int_or_none(value):
 # -----------------------------------------
 # Routes
 # -----------------------------------------
-
 @app.route('/movie/<int:movie_id>/play')
 def play_movie(movie_id):
     user_id = session.get('user_id')
@@ -223,6 +222,7 @@ def play_movie(movie_id):
 
     mime_type, _ = guess_type(abs_path)
     return send_file(abs_path, as_attachment=False, mimetype=mime_type or 'video/mp4')
+
 
 @app.route('/song/<int:song_id>/play')
 def play_song(song_id):
@@ -251,6 +251,7 @@ def play_song(song_id):
         as_attachment=False
     )
 
+
 @app.route('/song/<int:song_id>/download')
 def download_song(song_id):
     user_id = session.get('user_id')
@@ -269,6 +270,7 @@ def download_song(song_id):
     rel_path = song.get('file_path')
     if not rel_path:
         return jsonify({'error': 'Song file not found'}), 404
+
     abs_path = os.path.join(MEDIA_ROOT, rel_path) if not os.path.isabs(rel_path) else rel_path
     if not os.path.exists(abs_path):
         return jsonify({'error': 'Song file not found'}), 404
@@ -280,6 +282,7 @@ def download_song(song_id):
         as_attachment=True,
         download_name=filename
     )
+
 
 @app.route('/movie/<int:movie_id>/download')
 def download_movie(movie_id):
@@ -299,6 +302,7 @@ def download_movie(movie_id):
     rel_path = movie.get('file_path')
     if not rel_path:
         return jsonify({'error': 'Movie file not found'}), 404
+
     abs_path = os.path.join(MEDIA_ROOT, rel_path) if not os.path.isabs(rel_path) else rel_path
     if not os.path.exists(abs_path):
         return jsonify({'error': 'Movie file not found'}), 404
@@ -310,6 +314,7 @@ def download_movie(movie_id):
         as_attachment=True,
         download_name=filename
     )
+
 
 @app.route('/movie/<int:movie_id>')
 def movie_details(movie_id):
@@ -358,10 +363,12 @@ def movie_details(movie_id):
                            comments=comments,
                            songs=songs)
 
+
 @app.route('/purchase_subscription', methods=['GET', 'POST'])
 def purchase_subscription():
     if request.method == 'POST':
         subscription_id = int_or_none(request.form.get('subscription_id'))
+
         username = session.get('user')
         user = find_user_by_username(username) if username else None
         if not user:
@@ -384,17 +391,20 @@ def purchase_subscription():
             "start_date": start_date,
             "end_date": end_date
         })
+
         session['user_id'] = user["id"]
         session['subscription_end_date'] = end_date.strftime("%a, %d %b %Y %H:%M:%S GMT")
 
         # email
         send_subscription_email(user.get('email'), sub_doc)
+
         flash("Subscription purchased successfully!", "success")
         return redirect(url_for('home'))
 
     # fetch subscriptions
     subs = list(db.subscriptions.find({}, {"_id": 0}))
     return render_template('purchase_subscription.html', subscriptions=subs)
+
 
 @app.route('/subscription_page/<username>')
 def subscription_page(username):
@@ -403,7 +413,6 @@ def subscription_page(username):
         return render_template('subscription_page.html', username=username, current_subscription=None, past_subscriptions=[], subscriptions=[])
 
     now_date = datetime.utcnow().date()
-
     current_subscription = db.user_subscriptions.aggregate([
         {"$match": {"user_id": user["id"], "end_date": {"$gte": now_date}}},
         {"$lookup": {"from": "subscriptions", "localField": "subscription_id", "foreignField": "id", "as": "sub"}},
@@ -423,11 +432,13 @@ def subscription_page(username):
     ]))
 
     subs = list(db.subscriptions.find({}, {"_id": 0}))
+
     return render_template('subscription_page.html',
                            username=username,
                            current_subscription=current_subscription,
                            past_subscriptions=past_subscriptions,
                            subscriptions=subs)
+
 
 def send_subscription_email(user_email, subscription):
     if not user_email:
@@ -466,6 +477,7 @@ def send_subscription_email(user_email, subscription):
         server.login(sender_email, sender_password)
         server.sendmail(sender_email, user_email, message.as_string())
 
+
 @app.route('/movie/<int:movie_id>/add_rating', methods=['POST'])
 def add_rating(movie_id):
     if 'user' not in session:
@@ -485,9 +497,12 @@ def add_rating(movie_id):
         {"$set": {"rating": rating}},
         upsert=True
     )
+
     # activity
     upsert_user_activity(user_id=user["id"], movie_id=movie_id, activity_type='rate')
+
     return redirect(url_for('movie_details', movie_id=movie_id))
+
 
 @app.route('/movie/<int:movie_id>/add_comment', methods=['POST'])
 def add_comment(movie_id):
@@ -497,6 +512,7 @@ def add_comment(movie_id):
     user = find_user_by_username(username)
     if not user:
         return "User not found", 404
+
     comment_text = request.form.get('comment')
     if not comment_text:
         return redirect(url_for('movie_details', movie_id=movie_id))
@@ -508,9 +524,12 @@ def add_comment(movie_id):
         "comment": comment_text,
         "timestamp": datetime.utcnow()
     })
+
     # activity
     upsert_user_activity(user_id=user["id"], movie_id=movie_id, activity_type='comment')
+
     return redirect(url_for('movie_details', movie_id=movie_id))
+
 
 @app.route('/view_movie/<int:movie_id>')
 def view_movie(movie_id):
@@ -542,7 +561,9 @@ def view_movie(movie_id):
     user = None
     if 'user_id' in session:
         user = find_user_by_id(session['user_id'])
+
     return render_template('view_movie.html', movie=movie, user=user)
+
 
 @app.route('/song/<int:song_id>', methods=['GET'])
 def view_song(song_id):
@@ -568,9 +589,9 @@ def view_song(song_id):
 
     movie_thumbnail = movies_col.find_one({"id": song["movie_id"]}, {"thumbnail": 1})
     movie_poster = base64ify(movie_thumbnail.get('thumbnail')) if movie_thumbnail and movie_thumbnail.get('thumbnail') else None
-
     song_file_path = os.path.join(MEDIA_ROOT, song.get('file_path', ""))  # for template
     return render_template('view_song.html', song=song, movie_poster=movie_poster, song_file_path=song_file_path)
+
 
 @app.route('/admin/add_movie', methods=['GET', 'POST'])
 def add_movie():
@@ -594,6 +615,7 @@ def add_movie():
         if not category_row:
             flash("Invalid category ID.")
             return redirect(url_for('add_movie'))
+
         category_name = category_row.get("name") or category_row.get("Category_song") or "normal"
 
         # handle new region
@@ -619,10 +641,12 @@ def add_movie():
             "language": language,
             "release_date": datetime.strptime(release_date, "%Y-%m-%d").date() if release_date else None
         })
+
         flash("Movie added successfully!")
         return redirect(url_for('dashboard', username=session.get('user', '')))
 
     return render_template('add_movie.html', categories=categories, regions=regions)
+
 
 @app.route('/admin/add_song', methods=['GET', 'POST'])
 def add_song():
@@ -668,12 +692,14 @@ def add_song():
             "language": language,
             "release_date": datetime.strptime(release_date, "%Y-%m-%d").date() if release_date else None
         })
+
         flash("Song added successfully!", "success")
         return redirect(url_for('dashboard', username=session.get('user', '')))
 
     movies = list(movies_col.find({}, {"id": 1, "title": 1, "_id": 0}))
     categories = list(categories_col.find({}, {"id": 1, "Category_song": 1, "_id": 0}))
     return render_template('add_song.html', movies=movies, categories=categories)
+
 
 @app.route('/add_category', methods=['POST'])
 def add_category():
@@ -696,6 +722,7 @@ def add_category():
     })
     return jsonify({'success': True, 'message': 'Category added successfully.'}), 201
 
+
 @app.route('/get_playlists', methods=['GET'])
 def get_playlists():
     username = request.args.get('username')
@@ -708,11 +735,13 @@ def get_playlists():
     playlists = list(playlists_col.find({"user_id": user["id"]}, {"_id": 0, "id": 1, "name": 1}))
     return jsonify(playlists)
 
+
 @app.route('/create_playlist', methods=['POST'])
 def create_playlist():
     body = request.get_json(silent=True) or {}
     username = body.get('username')
     playlist_name = body.get('playlist_name')
+
     if not username or not playlist_name:
         return jsonify({"error": "Invalid input"}), 400
 
@@ -726,6 +755,7 @@ def create_playlist():
         "user_id": user["id"]
     })
     return jsonify({"message": "Playlist created successfully"})
+
 
 @app.route('/playlist/<int:playlist_id>', methods=['GET'])
 def get_playlist_details(playlist_id):
@@ -769,11 +799,13 @@ def get_playlist_details(playlist_id):
                            movies=movies,
                            songs=songs)
 
+
 @app.route('/playlist/<int:playlist_id>/delete', methods=['POST'])
 def delete_playlist(playlist_id):
     playlist_items_col.delete_many({"playlist_id": playlist_id})
     playlists_col.delete_one({"id": playlist_id})
     return jsonify({"message": "Playlist deleted successfully"})
+
 
 @app.route('/playlist/<int:playlist_id>/remove_item', methods=['POST'])
 def remove_item_from_playlist(playlist_id):
@@ -791,6 +823,7 @@ def remove_item_from_playlist(playlist_id):
     if res.deleted_count > 0:
         return jsonify({"message": "Item removed from playlist successfully"})
     return jsonify({"message": "No such item found in playlist"}), 404
+
 
 @app.route('/playlists/<username>')
 def playlists_page(username):
@@ -825,11 +858,13 @@ def playlists_page(username):
 
     return render_template('playlists.html', user=user_render, playlists=playlists, movies=movies, songs=songs)
 
+
 @app.route('/move_movies', methods=['POST'])
 def move_movies():
     body = request.get_json(silent=True) or {}
     playlist_id = int_or_none(body.get('playlist_id'))
     new_playlist_name = body.get('new_playlist_name')
+
     if not playlist_id or not new_playlist_name:
         return jsonify({"error": "Invalid input"}), 400
 
@@ -854,6 +889,7 @@ def move_movies():
 
     return jsonify({"message": f"Movies moved to the new playlist: {new_playlist_name}"}), 200
 
+
 @app.route('/add_to_playlist', methods=['POST'])
 def add_to_playlist():
     body = request.get_json(silent=True) or {}
@@ -861,6 +897,7 @@ def add_to_playlist():
     playlist_id = int_or_none(body.get('playlist_id'))
     item_id = int_or_none(body.get('item_id'))
     item_type = body.get('item_type')  # "movie" or "song"
+
     if not username or not playlist_id or not item_id or item_type not in ("movie", "song"):
         return jsonify({"error": "Invalid input"}), 400
 
@@ -873,14 +910,17 @@ def add_to_playlist():
         doc["movie_id"] = item_id
     else:
         doc["song_id"] = item_id
+
     playlist_items_col.insert_one(doc)
     return jsonify({"message": "Item added to playlist successfully"}), 200
+
 
 @app.route('/movie/<int:movie_id>/add_to_playlist', methods=['POST'])
 def add_movie_to_playlist(movie_id):
     body = request.get_json(silent=True) or {}
     username = body.get('username')
     playlist_id = int_or_none(body.get('playlist_id'))
+
     if not username or not playlist_id:
         return jsonify({"error": "Invalid input. Please provide username and playlist_id."}), 400
     if not get_movie_by_id(movie_id):
@@ -893,11 +933,13 @@ def add_movie_to_playlist(movie_id):
     })
     return jsonify({"message": "Movie added to playlist successfully"})
 
+
 @app.route('/song/<int:song_id>/add_to_playlist', methods=['POST'])
 def add_song_to_playlist(song_id):
     body = request.get_json(silent=True) or {}
     username = body.get('username')
     playlist_id = int_or_none(body.get('playlist_id'))
+
     if not username or not playlist_id:
         return jsonify({"error": "Invalid input. Please provide username and playlist_id."}), 400
     if not get_song_by_id(song_id):
@@ -909,6 +951,7 @@ def add_song_to_playlist(song_id):
         "song_id": song_id
     })
     return jsonify({"message": "Song added to playlist successfully"})
+
 
 @app.route('/movies_page')
 def movies_page():
@@ -936,6 +979,7 @@ def movies_page():
 
     return render_template('movies_page.html', movies=movies, regions=regions, languages=languages)
 
+
 @app.route('/songs_page')
 def songs_page():
     category = request.args.get('category', 'normal')
@@ -954,6 +998,7 @@ def songs_page():
             pass
 
     songs = list(songs_col.find(query, {"_id": 0}))
+
     # attach movie thumbnails
     for s in songs:
         mv = movies_col.find_one({"id": s.get("movie_id")}, {"thumbnail": 1})
@@ -962,17 +1007,21 @@ def songs_page():
     categories = list(categories_col.find({}, {"_id": 0, "Category_song": 1}))
     return render_template('songs_page.html', songs=songs, categories=categories)
 
+
 @app.route('/add_thumbnail', methods=['GET', 'POST'])
 def add_thumbnail():
     if request.method == 'POST':
         movie_id = int_or_none(request.form['movie_id'])
         thumbnail_file = request.files['thumbnail_file']
         thumbnail_data = thumbnail_file.read() if thumbnail_file else None
+
         if movie_id and thumbnail_data:
             movies_col.update_one({"id": movie_id}, {"$set": {"thumbnail": Binary(thumbnail_data)}})
             flash("Thumbnail added successfully!")
             return redirect(url_for('dashboard', username=session.get('user', '')))
+
     return render_template('add_thumbnail.html')
+
 
 @app.route('/chat')
 def chat():
@@ -980,6 +1029,7 @@ def chat():
         flash("You need to log in first!", "error")
         return redirect(url_for('login'))
     return render_template('chat.html', user_id=session['user_id'], username=session['username'])
+
 
 @app.route('/search_users', methods=['GET'])
 def search_users():
@@ -999,6 +1049,7 @@ def search_users():
         request_status = friend_requests_col.find_one({"sender_id": user_id, "receiver_id": u["id"]}, {"status": 1})
         received_request_status = friend_requests_col.find_one({"receiver_id": user_id, "sender_id": u["id"]}, {"status": 1})
         is_friend = friends_col.find_one({"user_id": user_id, "friend_id": u["id"]}) is not None
+
         user_list.append({
             "id": u["id"],
             "name": u.get("name"),
@@ -1007,13 +1058,16 @@ def search_users():
             "received_request_status": received_request_status["status"] if received_request_status else None,
             "is_friend": 1 if is_friend else 0
         })
+
     return jsonify(user_list)
+
 
 @app.route('/send_friend_request', methods=['POST'])
 def send_friend_request():
     sender_id = session.get('user_id')
     data = request.get_json(silent=True) or {}
     receiver_id = int_or_none(data.get('receiver_id'))
+
     if not receiver_id:
         return jsonify({"error": "Missing receiver_id"}), 400
 
@@ -1028,6 +1082,7 @@ def send_friend_request():
         "status": "pending"
     })
     return jsonify({"message": "Friend request sent successfully"}), 200
+
 
 @app.route('/accept_friend_request', methods=['POST'])
 def accept_friend_request():
@@ -1048,6 +1103,7 @@ def accept_friend_request():
     ])
     return jsonify({"message": "Friend request accepted successfully"}), 200
 
+
 @app.route('/friend_requests')
 def get_friend_requests():
     user_id = session.get('user_id')
@@ -1058,6 +1114,7 @@ def get_friend_requests():
         {"$project": {"_id": 0, "id": 1, "sender_id": 1, "name": "$sender.name", "username": "$sender.username"}}
     ]))
     return jsonify(reqs)
+
 
 @app.route('/friend_list', methods=['GET'])
 def friend_list():
@@ -1070,6 +1127,7 @@ def friend_list():
     ]))
     return jsonify(friends)
 
+
 @app.route('/retrieve_movies', methods=['GET'])
 def retrieve_movies():
     movies = list(movies_col.find({}, {"_id": 0, "id": 1, "title": 1, "thumbnail": 1}))
@@ -1079,14 +1137,17 @@ def retrieve_movies():
         out.append({"id": m["id"], "title": m.get("title"), "poster_url": poster_url})
     return jsonify(out)
 
+
 @app.route('/send_movie_invitation', methods=['POST'])
 def send_movie_invitation():
     if not request.is_json:
         return jsonify({"error": "Request must be JSON"}), 415
+
     sender_id = session.get('user_id')
     data = request.get_json()
     receiver_id = int_or_none(data.get('receiver_id'))
     movie_id = int_or_none(data.get('movie_id'))
+
     if not receiver_id or not movie_id:
         return jsonify({"error": "Missing receiver or movie ID"}), 400
 
@@ -1102,8 +1163,8 @@ def send_movie_invitation():
     movie_sessions_col.insert_one({
         "id": session_id, "movie_id": movie_id, "sender_id": sender_id, "receiver_id": receiver_id, "room_id": room_id
     })
-
     movie_participants_col.insert_one({"id": get_next_sequence("movie_participants"), "session_id": session_id, "user_id": sender_id})
+
     notifications_col.insert_one({
         "id": get_next_sequence("notifications"),
         "user_id": receiver_id,
@@ -1119,6 +1180,7 @@ def send_movie_invitation():
         'session_id': session_id,
         'movie_path': movie.get('file_path', '')
     }, room=str(receiver_id))
+
     return jsonify({
         "message": "Invitation sent",
         "session_id": session_id,
@@ -1126,11 +1188,13 @@ def send_movie_invitation():
         "movie_path": (movie.get('file_path') or '').replace("\\", "/")
     }), 200
 
+
 @app.route('/join_movie_session', methods=['POST'])
 def join_movie_session():
     user_id = session.get('user_id')
     data = request.get_json(silent=True) or {}
     session_id = int_or_none(data.get('session_id'))
+
     if not session_id:
         return jsonify({"error": "Missing session ID"}), 400
 
@@ -1140,6 +1204,7 @@ def join_movie_session():
 
     movie_participants_col.insert_one({"id": get_next_sequence("movie_participants"), "session_id": session_id, "user_id": user_id})
     movie = get_movie_by_id(session_doc["movie_id"])
+
     return jsonify({
         "message": "Joined movie session",
         "room_id": session_doc["room_id"],
@@ -1147,11 +1212,14 @@ def join_movie_session():
         "video_url": movie.get("video_url")
     }), 200
 
+
 # Socket.IO helpers
 user_sockets = {}
 
+
 def get_receiver_socket(receiver_id: int):
     return user_sockets.get(receiver_id)
+
 
 @socketio.on('join')
 def on_join(data):
@@ -1163,6 +1231,7 @@ def on_join(data):
     join_room(room)
     emit('status', {'msg': f'{username} has joined the room {room}.'}, room=room)
 
+
 @socketio.on('leave')
 def on_leave(data):
     username = data.get('username', 'Unknown')
@@ -1170,24 +1239,30 @@ def on_leave(data):
     leave_room(room)
     emit('status', {'msg': f'{username} has left the room.'}, room=room)
 
+
 @socketio.on('sync_playback')
 def handle_sync_playback(data):
     emit('playback_update', data, room=data.get('room'))
+
 
 @app.route('/get_movie_details', methods=['GET'])
 def get_movie_details():
     session_id = int_or_none(request.args.get('session_id'))
     if not session_id:
         return jsonify({"error": "Missing session ID"}), 400
+
     session_doc = movie_sessions_col.find_one({"id": session_id})
     if not session_doc:
         return jsonify({"error": "Session not found"}), 404
+
     movie = get_movie_by_id(session_doc["movie_id"])
+
     return jsonify({
         "message": "Movie session details retrieved",
         "room_id": session_doc["room_id"],
         "movie_url": movie.get("file_path")
     }), 200
+
 
 @app.route("/movies/<path:filename>")
 def serve_movie(filename):
@@ -1197,24 +1272,27 @@ def serve_movie(filename):
     mime_type, _ = guess_type(file_path)
     return send_file(file_path, mimetype=mime_type or "video/mp4")
 
+
 @app.route('/accept_movie_invitation', methods=['POST'])
 def accept_movie_invitation():
     receiver_id = session.get('user_id')
     data = request.get_json(silent=True) or {}
     session_id = int_or_none(data.get('session_id'))
+
     if not session_id:
         return jsonify({"error": "Missing session ID"}), 400
 
     session_doc = movie_sessions_col.find_one({"id": session_id})
     if not session_doc:
         return jsonify({"error": "Session not found"}), 404
+
     movie = get_movie_by_id(session_doc["movie_id"])
     if not movie:
         return jsonify({"error": "Movie not found"}), 404
 
     movie_participants_col.insert_one({"id": get_next_sequence("movie_participants"), "session_id": session_id, "user_id": receiver_id})
-    notifications_col.delete_many({"user_id": receiver_id, "related_id": session_id})
 
+    notifications_col.delete_many({"user_id": receiver_id, "related_id": session_id})
     sender_id = session_doc["sender_id"]
     notifications_col.insert_one({
         "id": get_next_sequence("notifications"),
@@ -1233,21 +1311,25 @@ def accept_movie_invitation():
         "movie_path": (movie.get('file_path') or '').replace("\\", "/")
     }), 200
 
+
 @app.route('/create_movie_room', methods=['POST'])
 def create_movie_room():
     sender_id = session.get('user_id')
     data = request.get_json(silent=True) or {}
     receiver_id = int_or_none(data.get('receiver_id'))
     movie_id = int_or_none(data.get('movie_id'))
+
     if not receiver_id or not movie_id:
         return jsonify({"error": "Missing receiver or movie ID"}), 400
 
     room_id = get_next_sequence("movie_rooms")
     movie_rooms_col.insert_one({"id": room_id, "movie_id": movie_id})
+
     movie_participants_col.insert_many([
         {"id": get_next_sequence("movie_participants"), "room_id": room_id, "user_id": sender_id},
         {"id": get_next_sequence("movie_participants"), "room_id": room_id, "user_id": receiver_id},
     ])
+
     notifications_col.insert_one({
         "id": get_next_sequence("notifications"),
         "user_id": receiver_id,
@@ -1255,7 +1337,9 @@ def create_movie_room():
         "notification_type": "movie_invitation",
         "related_id": room_id
     })
+
     return jsonify({"message": "Invitation sent", "room_id": room_id}), 200
+
 
 @socketio.on('join_room')
 def handle_join_room(data):
@@ -1264,10 +1348,10 @@ def handle_join_room(data):
     if not room_id or not user_id:
         emit('error', {"message": "Missing room_id or user_id"})
         return
-
-    user_sockets[user_id] = sio_request.sid
+    user_sockets[user_id] = request.sid
     join_room(str(room_id))
     emit('room_message', {"message": f"User {user_id} joined room {room_id}"}, room=str(room_id))
+
 
 @socketio.on('send_message')
 def handle_send_message(data):
@@ -1278,6 +1362,7 @@ def handle_send_message(data):
     if room_id and message and sender_id:
         user = users_col.find_one({"id": int_or_none(sender_id)}, {"username": 1})
         sender = user.get('username') if user else "Unknown"
+
         messages_col.insert_one({
             "id": get_next_sequence("messages"),
             "room_id": int_or_none(room_id),
@@ -1285,22 +1370,27 @@ def handle_send_message(data):
             "message": message,
             "timestamp": datetime.utcnow()
         })
+
         emit('receive_message', {'sender': sender, 'message': message}, room=str(room_id))
         return
+
     # Second handler version (session_id + receiver_id)
     session_id = data.get('session_id')
     receiver_id = data.get('receiver_id')
     sender_id = data.get('sender_id')
     message = data.get('message')
+
     if session_id and receiver_id and sender_id and message:
         user = users_col.find_one({"id": int_or_none(sender_id)}, {"username": 1})
         sender = user.get('username') if user else "Unknown"
+
         emit('receive_message', {'sender': sender, 'message': message}, room=str(session_id))
         receiver_socket_id = get_receiver_socket(int_or_none(receiver_id))
         if receiver_socket_id:
             emit('receive_message', {'sender': sender, 'message': message}, room=receiver_socket_id)
         else:
             emit('error', {'message': 'Receiver not found or disconnected'})
+
 
 @socketio.on("sync_playback")
 def sync_playback(data):
@@ -1315,6 +1405,7 @@ def sync_playback(data):
             "playing": playing
         }, room=str(session_id))
 
+
 @socketio.on("start_movie")
 def start_movie(data):
     session_id = data.get("session_id")
@@ -1325,11 +1416,13 @@ def start_movie(data):
     else:
         emit("error", {"message": "Movie not found"}, room=str(session_id))
 
+
 @app.route('/notifications')
 def get_notifications():
     user_id = session.get('user_id')
     if not user_id:
         return jsonify({"error": "User not logged in"}), 401
+
     notifications = list(notifications_col.find({"user_id": user_id}, {"_id": 0}))
     # Map session_id
     for n in notifications:
@@ -1339,21 +1432,26 @@ def get_notifications():
                 n["session_id"] = sess.get("room_id")
     return jsonify(notifications)
 
+
 @socketio.on('disconnect')
 def handle_disconnect():
     print("A user disconnected")
+
 
 @app.route('/get_chat_room_name', methods=['GET'])
 def get_chat_room_name():
     user1 = min(int(request.args.get('user1')), int(request.args.get('user2')))
     user2 = max(int(request.args.get('user1')), int(request.args.get('user2')))
     room_name = f"chat_{user1}_{user2}"
+
     existing = chat_rooms_col.find_one({"room_name": room_name})
     if existing:
         return jsonify({"room_name": room_name, "room_id": existing["id"]}), 200
+
     new_id = get_next_sequence("chat_rooms")
     chat_rooms_col.insert_one({"id": new_id, "room_name": room_name})
     return jsonify({"room_name": room_name, "room_id": new_id}), 200
+
 
 @socketio.on('message')
 def handle_message(data):
@@ -1361,15 +1459,18 @@ def handle_message(data):
     room_name = data.get('room')
     username = data.get('username')
     message = data.get('message')
+
     # find room id
     room = chat_rooms_col.find_one({"room_name": room_name})
     if not room:
         print(f"Room ID not found for room name: {room_name}")
         return
+
     user = find_user_by_username(username)
     if not user:
         print("User ID not found for username:", username)
         return
+
     messages_col.insert_one({
         "id": get_next_sequence("messages"),
         "room_id": room["id"],
@@ -1378,6 +1479,7 @@ def handle_message(data):
         "timestamp": datetime.utcnow()
     })
     emit('message', data, to=room_name)
+
 
 @app.route('/get_messages/<int:room_id>')
 def get_messages(room_id):
@@ -1391,9 +1493,11 @@ def get_messages(room_id):
     out = [{'sender': m.get('username'), 'message': m.get('message')} for m in msgs]
     return jsonify(out)
 
+
 @app.route('/')
 def home():
     return redirect(url_for('login'))
+
 
 @app.route('/logout')
 def logout():
@@ -1404,15 +1508,18 @@ def logout():
     flash("You have been logged out.", "info")
     return redirect(url_for('login'))
 
+
 @app.before_request
 def check_session():
     if 'user' not in session and request.endpoint not in ['login', 'register', 'static']:
         return redirect(url_for('login'))
 
+
 @app.route('/active_users')
 def active_users():
     active = list(users_col.find({"session_active": 1}, {"_id": 0, "username": 1, "email": 1, "role": 1}))
     return render_template('active_users.html', active_users=active)
+
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -1431,8 +1538,8 @@ def register():
 
             dob_date = datetime.strptime(dob, "%Y-%m-%d").date()
             img_data = profile_image.read()
-
             new_user_id = get_next_sequence("users")
+
             users_col.insert_one({
                 "id": new_user_id,
                 "name": name,
@@ -1467,13 +1574,14 @@ def register():
             flash("An error occurred during registration.")
     return render_template('register.html')
 
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
-
         user = find_user_by_username(username)
+
         if user and user.get('password') == password:
             session['user'] = user['username']
             session['is_admin'] = user.get('is_admin', False)
@@ -1486,13 +1594,16 @@ def login():
                 session['subscription_end_date'] = sub['end_date'].strftime("%a, %d %b %Y %H:%M:%S GMT")
 
             users_col.update_one({"id": user["id"]}, {"$set": {"session_active": 1}})
+
             if user.get('is_admin'):
                 return redirect(url_for('admin_page'))
             else:
                 return redirect(url_for('dashboard', username=username))
         else:
             flash("Invalid username or password", "error")
+
     return render_template('login.html')
+
 
 @app.before_request
 def before_request_log():
@@ -1501,12 +1612,14 @@ def before_request_log():
     except Exception as e:
         print(f"Error accessing session: {e}")
 
+
 @app.route('/admin_page')
 def admin_page():
     if not session.get('is_admin'):
         flash('You must be an admin to access this page')
         return redirect(url_for('login'))
     return render_template('admin.html')
+
 
 @app.route('/edit_profile/<username>', methods=['GET', 'POST'])
 def edit_profile(username):
@@ -1531,12 +1644,14 @@ def edit_profile(username):
 
     return render_template('edit_profile.html', user=user)
 
+
 @app.route('/dashboard')
 def dashboard():
     username = request.args.get('username')
     if not username:
         flash("You need to be logged in to access the dashboard.")
         return redirect(url_for('login'))
+
     user = find_user_by_username(username)
     if not user:
         flash("User not found.")
@@ -1569,6 +1684,7 @@ def dashboard():
     for m in movies:
         if m.get('thumbnail'):
             m['thumbnail'] = base64ify(m.get('thumbnail'))
+
     if user.get('profile_image'):
         user['profile_image'] = base64ify(user.get('profile_image'))
 
@@ -1585,6 +1701,7 @@ def dashboard():
 
     return render_template('dashboard.html', movies=movies, user=user, movie_sections=movie_sections, remaining_days=remaining_days)
 
+
 def send_welcome_email(user_email):
     if not user_email:
         return
@@ -1592,10 +1709,12 @@ def send_welcome_email(user_email):
     sender_password = os.environ.get("SENDER_PASSWORD", "")
     if not sender_email or not sender_password:
         return
+
     message = MIMEMultipart("alternative")
     message["Subject"] = "Welcome to SpotNet - Your Free Trial is Active!"
     message["From"] = sender_email
     message["To"] = user_email
+
     html = """
     <html>
     <body>
@@ -1615,6 +1734,7 @@ def send_welcome_email(user_email):
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
         server.login(sender_email, sender_password)
         server.sendmail(sender_email, user_email, message.as_string())
+
 
 # Update user preferences periodically
 def update_user_preferences():
@@ -1638,9 +1758,11 @@ def update_user_preferences():
     except Exception as e:
         print(f"Error updating preferences: {e}")
 
+
 scheduler = BackgroundScheduler()
 scheduler.add_job(update_user_preferences, IntervalTrigger(seconds=60))
 scheduler.start()
+
 
 @app.route('/user_activity', methods=['POST'])
 def user_activity():
@@ -1648,9 +1770,9 @@ def user_activity():
     user_id = int_or_none(body.get('user_id'))
     movie_id = int_or_none(body.get('movie_id'))
     activity_type = body.get('activity_type')
+
     if activity_type not in ['watch', 'like', 'rate', 'comment']:
         return jsonify({'error': 'Invalid activity type'}), 400
-
     if not user_id or not movie_id:
         return jsonify({'error': 'Invalid input'}), 400
 
@@ -1666,6 +1788,7 @@ def user_activity():
                 upsert=True
             )
     return jsonify({'message': 'Activity updated successfully'}), 200
+
 
 @app.route('/recommendations', methods=['GET'])
 def recommendations():
@@ -1696,16 +1819,19 @@ def recommendations():
 
     return jsonify({'movies': movies, 'songs': songs})
 
+
 @app.route('/retrieve_carousel_images', methods=['GET'])
 def retrieve_carousel_images():
     images = list(carousel_images_col.find({}, {"_id": 0, "image_data": 1, "movie_id": 1}))
     image_data_base64 = [{'image': base64ify(img.get('image_data')), 'movie_id': img.get('movie_id')} for img in images]
     return jsonify({'images': image_data_base64})
 
+
 @app.route('/admin/get_movies', methods=['GET'])
 def get_movies():
     movies = list(movies_col.find({}, {"_id": 0, "id": 1, "title": 1}))
     return jsonify(movies)
+
 
 @app.route('/admin/get_carousel_images', methods=['GET'])
 def get_carousel_images():
@@ -1717,11 +1843,13 @@ def get_carousel_images():
     out = [{'id': img.get('id'), 'image': base64ify(img.get('image_data')), 'movie_title': img.get('movie_title')} for img in images]
     return jsonify({'images': out})
 
+
 @app.route('/admin/add_carousel_image', methods=['POST'])
 def add_carousel_image():
     image_file = request.files.get('image')
     genre = request.form.get('genre')
     movie_id = int_or_none(request.form.get('movie_id'))
+
     if image_file and genre and movie_id:
         image_data = image_file.read()
         carousel_images_col.insert_one({
@@ -1733,6 +1861,7 @@ def add_carousel_image():
         return jsonify({'message': 'Image added successfully'}), 200
     return jsonify({'error': 'Missing image, genre, or movie ID'}), 400
 
+
 @app.route('/admin/delete_carousel_image/<int:image_id>', methods=['DELETE'])
 def delete_carousel_image(image_id):
     res = carousel_images_col.delete_one({"id": image_id})
@@ -1740,13 +1869,16 @@ def delete_carousel_image(image_id):
         return jsonify({'message': 'Image deleted successfully'}), 200
     return jsonify({'error': 'Image not found'}), 404
 
+
 @app.route('/search_movies')
 def search_movies():
     query = (request.args.get('query') or '').lower()
+
     # movies
     movies = list(movies_col.find({"title": {"$regex": query, "$options": "i"}}, {"_id": 0, "id": 1, "title": 1, "thumbnail": 1}))
     for m in movies:
         m["thumbnail"] = base64ify(m.get("thumbnail"))
+
     # songs + join movie thumbnail
     songs = list(songs_col.aggregate([
         {"$match": {"title": {"$regex": query, "$options": "i"}}},
@@ -1756,50 +1888,61 @@ def search_movies():
     ]))
     for s in songs:
         s["thumbnail"] = base64ify(s.get("thumbnail"))
+
     return jsonify({'movies': movies, 'songs': songs})
+
 
 @app.route('/live_movie_page')
 def live_movie_page():
     m3u8_url = os.environ.get("LIVE_M3U8_URL", "http://127.0.0.1/hls/test/index.m3u8")
     return render_template('live_movie_page.html', m3u8_url=m3u8_url)
 
+
 @app.route('/admin/select_live_movie', methods=['POST'])
 def select_live_movie():
     if not session.get('is_admin'):
         flash('You must be an admin to access this page')
         return redirect(url_for('login'))
+
     movie_id = int_or_none(request.form.get('movie_id'))
     movie = get_movie_by_id(movie_id)
     if movie:
         session['live_movie'] = movie_id
         flash(f'Now streaming: {movie.get("title")}')
         return redirect(url_for('live_movie_page'))
+
     flash("Movie not found.")
     return redirect(url_for('admin_page'))
+
 
 @socketio.on('connect')
 def handle_connect():
     print('A user has connected.')
+
 
 @socketio.on('movie_forward')
 def handle_movie_forward(data):
     print('Movie Forward:', data)
     socketio.emit('movie_forward', {'action': 'forward'}, broadcast=True)
 
+
 @socketio.on('movie_backward')
 def handle_movie_backward(data):
     print('Movie Backward:', data)
     socketio.emit('movie_backward', {'action': 'backward'}, broadcast=True)
+
 
 @socketio.on('movie_pause')
 def handle_movie_pause(data):
     print('Movie Pause:', data)
     socketio.emit('movie_pause', {'action': 'pause'}, broadcast=True)
 
+
 @socketio.on('movie_play')
 def handle_movie_play(data):
     print('Movie Play:', data)
     socketio.emit('movie_play', {'action': 'play'}, broadcast=True)
+
 
 @app.route('/admin/live_movie')
 def live_movie_admin():
@@ -1808,6 +1951,7 @@ def live_movie_admin():
         return redirect(url_for('login'))
     movies = list(movies_col.find({}, {"_id": 0}))
     return render_template('live_movie_admin.html', movies=movies)
+
 
 @app.route('/admin/movie_control', methods=['POST'])
 def movie_control():
@@ -1822,6 +1966,7 @@ def movie_control():
         socketio.emit('movie_play', {'action': 'play'}, broadcast=True)
     return redirect(url_for('live_movie_page'))
 
+
 @app.route('/stream_movie/<int:movie_id>')
 def stream_movie(movie_id):
     movie = get_movie_by_id(movie_id)
@@ -1834,6 +1979,7 @@ def stream_movie(movie_id):
     flash("No stream available for this movie.")
     return redirect(url_for('dashboard', username=session.get('user', '')))
 
+
 @app.route('/admin/stats', methods=['GET'])
 def fetch_stats():
     return jsonify({
@@ -1842,10 +1988,12 @@ def fetch_stats():
         "total_users": users_col.count_documents({})
     })
 
+
 @app.route('/admin/users', methods=['GET'])
 def get_users():
     users = list(users_col.find({}, {"_id": 0, "id": 1, "username": 1, "email": 1, "role": 1}))
     return jsonify(users)
+
 
 @app.route('/admin/users', methods=['POST'])
 def add_user():
@@ -1862,6 +2010,7 @@ def add_user():
     })
     return jsonify({"message": "User added successfully"}), 201
 
+
 @app.route('/admin/users/<int:user_id>', methods=['GET', 'PUT'])
 def edit_user(user_id):
     if request.method == 'GET':
@@ -1877,19 +2026,23 @@ def edit_user(user_id):
         }})
         return jsonify({"message": "User updated successfully"})
 
+
 @app.route('/admin/users/<int:user_id>', methods=['DELETE'])
 def delete_user(user_id):
     users_col.delete_one({"id": user_id})
     return jsonify({"message": "User deleted successfully"})
 
+
 @app.route('/admin/manage_users')
 def manage_users():
     return render_template('manage_users.html')
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     # eventlet is used automatically if installed
     socketio.run(app, host="0.0.0.0", port=port)
+
 
 
 
