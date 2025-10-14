@@ -34,7 +34,7 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "spotnet")
 app.config["SESSION_PERMANENT"] = False
 CORS(app)
-socketio = SocketIO(app, cors_allowed_origins="*")  # eventlet/gevent driven on Render
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")  # eventlet/gevent disabled
 
 # Media root path – use an env var on Render; default to ./media
 MEDIA_ROOT = os.environ.get("MEDIA_ROOT", "./media")
