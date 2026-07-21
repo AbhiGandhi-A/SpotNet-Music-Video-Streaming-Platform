@@ -1,0 +1,49 @@
+{
+  "name": "spotnet",
+  "version": "2.0.0",
+  "description": "SpotNet - Music and Video Streaming Platform (Next.js)",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AbhiGandhi-A/SpotNet-Music-Video-Streaming-Platform.git"
+  },
+  "keywords": ["streaming", "music", "video", "nextjs"],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/AbhiGandhi-A/SpotNet-Music-Video-Streaming-Platform/issues"
+  },
+  "homepage": "https://github.com/AbhiGandhi-A/SpotNet-Music-Video-Streaming-Platform#readme",
+  "dependencies": {
+    "@hookform/resolvers": "^5.4.0",
+    "@types/node": "^26.1.1",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "autoprefixer": "^10.5.4",
+    "axios": "^1.6.2",
+    "bcryptjs": "^3.0.3",
+    "date-fns": "^2.30.0",
+    "formidable": "^3.5.4",
+    "iron-session": "^8.0.4",
+    "lucide-react": "^0.294.0",
+    "mongodb": "^7.5.0",
+    "next": "^16.2.10",
+    "nodemailer": "^7.0.13",
+    "postcss": "^8.5.21",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "react-hook-form": "^7.82.0",
+    "recharts": "^2.10.3",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3",
+    "swr": "^2.2.4",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "zod": "^4.4.3"
+  }
+}
