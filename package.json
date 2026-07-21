@@ -12,7 +12,12 @@
     "type": "git",
     "url": "git+https://github.com/AbhiGandhi-A/SpotNet-Music-Video-Streaming-Platform.git"
   },
-  "keywords": ["streaming", "music", "video", "nextjs"],
+  "keywords": [
+    "streaming",
+    "music",
+    "video",
+    "nextjs"
+  ],
   "author": "",
   "license": "ISC",
   "bugs": {
@@ -30,7 +35,7 @@
     "date-fns": "^2.30.0",
     "formidable": "^3.5.4",
     "iron-session": "^8.0.4",
-    "lucide-react": "^0.294.0",
+    "lucide-react": "^0.384.0",
     "mongodb": "^7.5.0",
     "next": "^16.2.10",
     "nodemailer": "^7.0.13",
@@ -43,7 +48,9 @@
     "socket.io-client": "^4.8.3",
     "swr": "^2.2.4",
     "tailwindcss": "^4.3.3",
-    "typescript": "^7.0.2",
     "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
   }
 }
