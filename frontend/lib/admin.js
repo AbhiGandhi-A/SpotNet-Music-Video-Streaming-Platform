@@ -24,10 +24,15 @@ export async function getAdminDashboard(db) {
   const names = Object.keys(adminCollections);
   const counts = await Promise.all([...names, 'user_subscriptions', 'movie_sessions', 'messages', 'notifications'].map((name) => db.collection(name).countDocuments({})));
   const entries = await Promise.all(names.map((name) => db.collection(name).find({}, { projection: Object.fromEntries(adminCollections[name].map((key) => [key, 1]).concat([['_id', 0]])) }).sort({ id: -1 }).limit(50).toArray()));
+  const pendingUploads = await db.collection('media_upload_intents').find(
+    { status: 'pending' },
+    { projection: { _id: 0, id: 1, kind: 1, title: 1, pathname: 1, created_at: 1 } },
+  ).sort({ created_at: -1 }).limit(50).toArray();
   const setting = await db.collection('platform_settings').findOne({ key: 'live_movie_id' }, { projection: { _id: 0, value: 1 } });
   return {
     stats: Object.fromEntries([...names, 'user_subscriptions', 'movie_sessions', 'messages', 'notifications'].map((name, index) => [name, counts[index]])),
     records: Object.fromEntries(names.map((name, index) => [name, entries[index]])),
+    pendingUploads,
     liveMovieId: setting?.value || null,
   };
 }
