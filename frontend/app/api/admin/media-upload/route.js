@@ -75,8 +75,8 @@ export async function POST(request) {
 
         const data = { kind, title, description, category, language, pathname, contentType, uploaderId: context.session.user_id };
         if (kind === 'movie') {
-          const regionId = Number(metadata.region_id);
-          if (!Number.isSafeInteger(regionId) || regionId <= 0 || !(await context.db.collection('regions').findOne({ id: regionId }, { projection: { id: 1 } }))) throw new Error('Choose a valid region');
+          const regionId = metadata.region_id ? Number(metadata.region_id) : null;
+          if (regionId !== null && (!Number.isSafeInteger(regionId) || regionId <= 0 || !(await context.db.collection('regions').findOne({ id: regionId }, { projection: { id: 1 } })))) throw new Error('Choose a valid region');
           data.region_id = regionId;
           const releaseDate = metadata.release_date ? new Date(`${metadata.release_date}T00:00:00.000Z`) : null;
           if (metadata.release_date && (Number.isNaN(releaseDate.getTime()) || releaseDate.toISOString().slice(0, 10) !== metadata.release_date)) throw new Error('Invalid release date');
