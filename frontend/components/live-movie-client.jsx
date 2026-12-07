@@ -45,6 +45,7 @@ export function LiveMovieClient({ initialMovie, token, socketUrl, isAdmin }) {
       const player = videoRef.current;
       if (!player || player.readyState < 1) {
         queuedState.current = state;
+        if (state.playing && player) startPlayback(player);
         return;
       }
       const age = state.playing && state.updated_at ? Math.max(0, (Date.now() - new Date(state.updated_at).getTime()) / 1000) : 0;
