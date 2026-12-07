@@ -1,7 +1,7 @@
 'use client';
 
 import { io } from 'socket.io-client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function LiveMovieClient({ initialMovie, token, socketUrl, isAdmin }) {
   const [movie, setMovie] = useState(initialMovie);
@@ -13,6 +13,24 @@ export function LiveMovieClient({ initialMovie, token, socketUrl, isAdmin }) {
   const videoRef = useRef(null);
   const applyingRemote = useRef(false);
   const queuedState = useRef(null);
+
+  const startPlayback = useCallback(async (player) => {
+    try {
+      await player.play();
+    } catch {
+      if (isAdmin) {
+        setNotice('Live playback could not start.');
+        return;
+      }
+
+      player.muted = true;
+      try {
+        await player.play();
+      } catch {
+        setNotice('Live playback is blocked by this browser.');
+      }
+    }
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!socketUrl || !token) return undefined;
@@ -33,9 +51,7 @@ export function LiveMovieClient({ initialMovie, token, socketUrl, isAdmin }) {
       applyingRemote.current = true;
       const target = Math.min(604800, Math.max(0, Number(state.time) + age));
       if (Math.abs(player.currentTime - target) > 1.5) player.currentTime = target;
-      if (state.playing && player.paused) player.play().catch(() => {
-        if (!isAdmin) setNotice('Live playback is ready. Press Play in the video player to start watching.');
-      });
+      if (state.playing && player.paused) startPlayback(player);
       if (!state.playing && !player.paused) player.pause();
       window.setTimeout(() => { applyingRemote.current = false; }, 250);
     }
@@ -73,7 +89,7 @@ export function LiveMovieClient({ initialMovie, token, socketUrl, isAdmin }) {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [socketUrl, token]);
+  }, [socketUrl, token, startPlayback]);
 
   async function control(action, time) {
     if (!isAdmin || !socketRef.current?.connected) return;
@@ -97,18 +113,16 @@ export function LiveMovieClient({ initialMovie, token, socketUrl, isAdmin }) {
     applyingRemote.current = true;
     const age = state.playing && state.updated_at ? Math.max(0, (Date.now() - new Date(state.updated_at).getTime()) / 1000) : 0;
     player.currentTime = Math.min(604800, Math.max(0, Number(state.time) + age));
-    if (state.playing) player.play().catch(() => {
-      if (!isAdmin) setNotice('Live playback is ready. Press Play in the video player to start watching.');
-    });
+    if (state.playing) startPlayback(player);
     window.setTimeout(() => { applyingRemote.current = false; }, 250);
   }
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="rounded-md border border-border bg-card p-3" role="status">Live control connection: {connection}{!socketUrl && ' — configure the Render backend URL to enable synchronization.'}</p>
-      {movie ? <section className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5" aria-labelledby="live-title"><header><p className="m-0 text-sm uppercase tracking-widest text-muted-foreground">Now streaming</p><h2 id="live-title" className="m-0 text-2xl font-semibold">{movie.title}</h2></header><video ref={videoRef} src={`/api/movie/${movie.id}/play`} controls preload="none" className="w-full rounded-lg" onLoadedMetadata={applyQueuedState} onPlay={() => { if (!applyingRemote.current && isAdmin) control('play'); }} onPause={() => { if (!applyingRemote.current && isAdmin) control('pause'); }} onSeeked={() => { if (!applyingRemote.current && isAdmin && videoRef.current) control('seek', videoRef.current.currentTime); }} aria-label={`Live stream: ${movie.title}`}>Your browser does not support video playback.</video>{isAdmin && <div className="flex flex-wrap gap-2"><button type="button" disabled={pending} onClick={() => control('backward')}>Back 10 seconds</button><button type="button" disabled={pending} onClick={() => control(playing ? 'pause' : 'play')}>{playing ? 'Pause live movie' : 'Start live movie'}</button><button type="button" disabled={pending} onClick={() => control('forward')}>Forward 10 seconds</button></div>}{!isAdmin && <p className="m-0 text-sm text-muted-foreground">Use the video player’s Play button if playback doesn’t start automatically.</p>}</section> : <p className="rounded-lg border border-border bg-card p-5">No live movie is currently configured.</p>}
-      {notice && <p className="rounded-md border border-border bg-card p-3" role="status">{notice}</p>}
-      <p className="text-sm leading-relaxed text-muted-foreground">Live playback is available to all signed-in users. If the movie file is missing from private storage, the player reports an unavailable media response.</p>
+      {isAdmin && <p className="rounded-md border border-border bg-card p-3" role="status">Live control connection: {connection}{!socketUrl && ' — configure the Render backend URL to enable synchronization.'}</p>}
+      {movie ? <section className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5" aria-labelledby="live-title">{isAdmin && <header><p className="m-0 text-sm uppercase tracking-widest text-muted-foreground">Now streaming</p><h2 id="live-title" className="m-0 text-2xl font-semibold">{movie.title}</h2></header>}<video ref={videoRef} src={`/api/movie/${movie.id}/play`} controls={isAdmin} playsInline preload="none" className="w-full rounded-lg" onLoadedMetadata={applyQueuedState} onPlay={() => { if (!applyingRemote.current && isAdmin) control('play'); }} onPause={() => { if (!applyingRemote.current && isAdmin) control('pause'); }} onSeeked={() => { if (!applyingRemote.current && isAdmin && videoRef.current) control('seek', videoRef.current.currentTime); }} aria-label={`Live stream: ${movie.title}`}>Your browser does not support video playback.</video>{isAdmin && <div className="flex flex-wrap gap-2"><button type="button" disabled={pending} onClick={() => control('backward')}>Back 10 seconds</button><button type="button" disabled={pending} onClick={() => control(playing ? 'pause' : 'play')}>{playing ? 'Pause live movie' : 'Start live movie'}</button><button type="button" disabled={pending} onClick={() => control('forward')}>Forward 10 seconds</button></div>}</section> : <p className="rounded-lg border border-border bg-card p-5">No live movie is currently configured.</p>}
+      {notice && (isAdmin || !movie) && <p className="rounded-md border border-border bg-card p-3" role="status">{notice}</p>}
+      {isAdmin && <p className="text-sm leading-relaxed text-muted-foreground">Live playback is available to all signed-in users. If the movie file is missing from private storage, the player reports an unavailable media response.</p>}
     </div>
   );
 }
