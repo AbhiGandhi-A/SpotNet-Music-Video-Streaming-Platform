@@ -27,6 +27,13 @@ function createServer({ getDatabase, db, resolvePrincipal }) {
     if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/health') return send(res, 200, { status: 'ok' });
+    if (url.pathname === '/') {
+      const frontendOrigin = process.env.FRONTEND_ORIGIN?.split(',')[0].trim();
+      if (frontendOrigin) {
+        res.writeHead(302, { Location: frontendOrigin, 'Cache-Control': 'no-store' });
+        return res.end();
+      }
+    }
     if (url.pathname !== '/api/movies' && url.pathname !== '/api/songs') return send(res, 404, { error: 'Not found' });
     const filters = {};
     for (const name of ['region', 'category', 'language', 'release_date']) {
@@ -76,7 +83,7 @@ if (require.main === module) {
     process.once('SIGINT', shutdown);
   }
   start().catch(() => {
-    console.error('SpotNet backend could not start; verify the MongoDB and session configuration.');
+    console.error('SpotNet backend could not start; check MONGODB_URI and MongoDB network access.');
     process.exitCode = 1;
   });
 }

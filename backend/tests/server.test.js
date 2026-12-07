@@ -26,6 +26,21 @@ test('health and unsupported routes do not require a database', async () => {
   });
 });
 
+test('root redirects to the configured frontend', async () => {
+  const previousOrigin = process.env.FRONTEND_ORIGIN;
+  process.env.FRONTEND_ORIGIN = 'https://spotnet.example';
+  try {
+    await withServer(() => { throw new Error('must not connect'); }, async (url) => {
+      const response = await fetch(url, { redirect: 'manual' });
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get('location'), 'https://spotnet.example');
+    });
+  } finally {
+    if (previousOrigin === undefined) delete process.env.FRONTEND_ORIGIN;
+    else process.env.FRONTEND_ORIGIN = previousOrigin;
+  }
+});
+
 test('database errors are not exposed to callers', async () => {
   await withServer(() => { throw new Error('secret credentials'); }, async (url) => {
     const response = await fetch(`${url}/api/movies`);
