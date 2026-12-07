@@ -1,0 +1,40 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createServer } = require('../server');
+
+async function withServer(getDatabase, run) {
+  const server = createServer({ getDatabase });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try { await run(`http://127.0.0.1:${server.address().port}`); }
+  finally { await new Promise((resolve) => server.close(resolve)); }
+}
+
+test('health and unsupported routes do not require a database', async () => {
+  await withServer(() => { throw new Error('must not connect'); }, async (url) => {
+    assert.equal((await fetch(`${url}/health`)).status, 200);
+    assert.equal((await fetch(`${url}/unknown`)).status, 404);
+    assert.equal((await fetch(`${url}/api/movies`, { method: 'POST' })).status, 405);
+    assert.equal((await fetch(`${url}/api/movies?language=a&language=b`)).status, 400);
+  });
+});
+
+test('database errors are not exposed to callers', async () => {
+  await withServer(() => { throw new Error('secret credentials'); }, async (url) => {
+    const response = await fetch(`${url}/api/movies`);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'Catalog is temporarily unavailable' });
+  });
+});
+
+test('song listings do not expose raw media locations', async () => {
+  const db = { collection(name) { return { find() { return { toArray: async () => name === 'songs' ? [{ id: 1, title: 'Song', file_path: '/private/audio', category: 'normal' }] : [] }; } }; } };
+  await withServer(async () => db, async (url) => {
+    const response = await fetch(`${url}/api/songs`);
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.songs[0].title, 'Song');
+    assert.equal(result.songs[0].file_path, undefined);
+  });
+});
