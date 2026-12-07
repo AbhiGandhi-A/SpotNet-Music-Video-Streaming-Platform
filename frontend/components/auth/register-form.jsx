@@ -15,15 +15,20 @@ export function RegisterForm() {
     setError('');
     setIsSubmitting(true);
 
-    const response = await fetch('/api/auth/register', { method: 'POST', body: formData });
-    const data = await response.json().catch(() => ({}));
+    try {
+      const response = await fetch('/api/auth/register', { method: 'POST', body: formData });
+      const data = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-      setError(data.error || 'Registration failed. Please try again.');
+      if (!response.ok) {
+        setError(data.error || 'Registration failed. Please try again.');
+        return;
+      }
+      router.replace(data.redirectTo || '/login?registered=1');
+    } catch {
+      setError('Registration is temporarily unavailable. Please try again.');
+    } finally {
       setIsSubmitting(false);
-      return;
     }
-    router.replace(`/login?registered=1`);
   }
 
   return (

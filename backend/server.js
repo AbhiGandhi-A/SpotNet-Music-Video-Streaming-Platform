@@ -81,4 +81,12 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer };
+let connection;
+async function getDatabase() {
+  connection ||= createMongoConnection();
+  return connection.getDatabase();
+}
+
+const serverlessServer = createServer({ getDatabase });
+serverlessServer.createServer = createServer;
+module.exports = serverlessServer;

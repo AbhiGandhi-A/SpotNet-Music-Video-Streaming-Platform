@@ -2,7 +2,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServer } = require('../server');
+const serverlessServer = require('../server');
+const { createServer } = serverlessServer;
+
+test('default export is an HTTP server for serverless deployment', () => {
+  assert.equal(typeof serverlessServer.listen, 'function');
+  assert.equal(typeof serverlessServer.createServer, 'function');
+});
 
 async function withServer(getDatabase, run) {
   const server = createServer({ getDatabase });

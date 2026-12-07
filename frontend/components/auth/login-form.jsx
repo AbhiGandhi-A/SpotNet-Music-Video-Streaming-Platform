@@ -2,12 +2,19 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('registered') === '1') {
+      setNotice('Registration successful! Please log in.');
+    }
+  }, []);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -15,26 +22,32 @@ export function LoginForm() {
     setError('');
     setIsSubmitting(true);
 
-    const response = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: formData.get('username'),
-        password: formData.get('password'),
-      }),
-    });
-    const data = await response.json().catch(() => ({}));
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: formData.get('username'),
+          password: formData.get('password'),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-      setError(data.error || 'Login failed. Please try again.');
+      if (!response.ok) {
+        setError(data.error || 'Login failed. Please try again.');
+        return;
+      }
+      router.replace(data.redirectTo);
+    } catch {
+      setError('Login is temporarily unavailable. Please try again.');
+    } finally {
       setIsSubmitting(false);
-      return;
     }
-    router.replace(data.redirectTo);
   }
 
   return (
     <>
+      {notice ? <p className="form-message" data-tone="success" role="status">{notice}</p> : null}
       <form onSubmit={handleSubmit} className="auth-form">
         <label>
           Username
