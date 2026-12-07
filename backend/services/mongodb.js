@@ -15,8 +15,9 @@ function createMongoConnection({ uri = process.env.MONGODB_URI, databaseName = p
           client = new Client(uri);
           await client.connect();
           return client;
-        } catch {
+        } catch (error) {
           if (client) await client.close().catch(() => {});
+          if (error && (error.code === 8000 || error.code === 18)) throw new Error('MongoDB authentication failed; check MONGODB_URI credentials');
           throw new Error('MongoDB connection failed');
         }
       })();

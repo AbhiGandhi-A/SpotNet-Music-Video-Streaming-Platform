@@ -32,6 +32,15 @@ test('shares the connection, uses the existing database name, and closes session
   assert.ok(calls.includes('close'));
 });
 
+test('reports authentication failures without exposing credentials', async () => {
+  class Client {
+    async connect() { throw Object.assign(new Error('private connection details'), { code: 8000 }); }
+    async close() {}
+  }
+  const connection = createMongoConnection({ uri: 'mongodb://example.invalid', Client });
+  await assert.rejects(connection.getDatabase(), { message: 'MongoDB authentication failed; check MONGODB_URI credentials' });
+});
+
 test('cleans up failed connections without exposing connection details', async () => {
   let closed = false;
   class Client {
