@@ -21,8 +21,6 @@ export async function PATCH(request, { params }) {
     if (action === 'accept' || action === 'reject') {
       if (session.receiver_id !== user.user_id || session.status !== 'pending') return NextResponse.json({ error: 'This invitation is no longer available.' }, { status: 403 });
       if (action === 'accept') {
-        const subscription = await db.collection('user_subscriptions').findOne({ user_id: user.user_id, end_date: { $gte: new Date() } }, { projection: { id: 1 } });
-        if (!subscription) return NextResponse.json({ error: 'An active subscription is required to join this watch session.' }, { status: 403 });
         const existing = await db.collection('movie_participants').findOne({ session_id: id, user_id: user.user_id }, { projection: { id: 1 } });
         if (!existing) await db.collection('movie_participants').insertOne({ id: await nextSequence('movie_participants'), session_id: id, user_id: user.user_id, role: 'participant', joined_at: new Date() });
         await db.collection('movie_sessions').updateOne({ id, receiver_id: user.user_id, status: 'pending' }, { $set: { status: 'active', accepted_at: new Date(), last_active_at: new Date() } });

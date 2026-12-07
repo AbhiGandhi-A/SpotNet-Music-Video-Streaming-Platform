@@ -69,20 +69,11 @@ function registerWatchTogether(io, { db, resolvePrincipal }) {
     }
   }
 
-  async function subscribedUser(socket) {
-    const userId = await principalFor(socket);
-    const subscription = await db.collection('user_subscriptions').findOne(
-      { user_id: userId, end_date: { $gte: new Date() } }, { projection: { id: 1 } },
-    );
-    if (!subscription) throw new WatchTogetherError('FORBIDDEN');
-    return userId;
-  }
-
   async function deliverLive(eventName, payload) {
     const sockets = await io.in('live-movie').fetchSockets();
     await Promise.all(sockets.map(async (socket) => {
       try {
-        await subscribedUser(socket);
+        await principalFor(socket);
         socket.emit(eventName, payload);
       } catch {
         await socket.leave('live-movie');
@@ -256,7 +247,7 @@ function registerWatchTogether(io, { db, resolvePrincipal }) {
     });
 
     bind(socket, 'join_live_movie', async () => {
-      const userId = await subscribedUser(socket);
+      const userId = await principalFor(socket);
       const setting = await db.collection('platform_settings').findOne({ key: 'live_movie_id' }, { projection: { value: 1 } });
       const movieId = setting?.value;
       const movie = Number.isSafeInteger(movieId) ? await db.collection('movies').findOne({ id: movieId }, { projection: { id: 1, title: 1, file_path: 1 } }) : null;

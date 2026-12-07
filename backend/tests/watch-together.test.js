@@ -13,7 +13,6 @@ async function setup(t) {
     movie_sessions: [{ id: 100, room_id: 10, movie_id: 5, sender_id: 1, receiver_id: 2, status: 'active' }],
     movie_participants: [{ id: 1, user_id: 1, session_id: 100 }, { id: 2, user_id: 2, session_id: 100 }],
     movies: [{ id: 5, title: 'Test film', file_path: 'movies/movie-5.mp4' }],
-    user_subscriptions: [{ id: 1, user_id: 1, end_date: new Date(Date.now() + 86400000) }, { id: 2, user_id: 2, end_date: new Date(Date.now() + 86400000) }],
     platform_settings: [{ key: 'live_movie_id', value: 5 }],
     counters: [],
     messages: [],
@@ -152,7 +151,7 @@ test('direct private chat requires an accepted friendship and persists messages'
   assert.deepEqual(await acknowledge(sender, 'send_chat_message', { room_id: 20, message: 'Not allowed now' }), { ok: false, code: 'FORBIDDEN' });
 });
 
-test('live movie playback is subscriber-gated and administrator-controlled', async (t) => {
+test('free users can join live playback while controls remain administrator-only', async (t) => {
   const { connect } = await setup(t);
   const viewer = await connect('testUserTwo');
   const admin = await connect('testUserOne');
@@ -165,7 +164,9 @@ test('live movie playback is subscriber-gated and administrator-controlled', asy
   assert.equal((await update).playing, true);
   assert.deepEqual(await acknowledge(viewer, 'live_control', { action: 'pause' }), { ok: false, code: 'FORBIDDEN' });
   const outsider = await connect('testOutsider');
-  assert.deepEqual(await acknowledge(outsider, 'join_live_movie', {}), { ok: false, code: 'FORBIDDEN' });
+  const outsiderState = nextEvent(outsider, 'live_state');
+  assert.deepEqual(await acknowledge(outsider, 'join_live_movie', {}), { ok: true, movie_id: 5, user_id: 3 });
+  assert.equal((await outsiderState).movie_id, 5);
 });
 
 test('rejects invalid playback and cross-session commands', async (t) => {

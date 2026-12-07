@@ -19,13 +19,6 @@ const MEDIA_KINDS = {
   },
 };
 
-async function hasActiveSubscription(db, userId) {
-  const subscription = await db
-    .collection('user_subscriptions')
-    .findOne({ user_id: userId, end_date: { $gte: new Date() } });
-  return subscription !== null;
-}
-
 function safeFilename(title, extension) {
   const base = String(title || 'file').replace(/[^\w .-]/g, '_').trim() || 'file';
   return `${base}.${extension}`;
@@ -101,17 +94,11 @@ async function streamPrivateFile(pathname, { fallbackMime, downloadName, rangeHe
   return new Response(result.stream, { status: result.headers.has('content-range') ? 206 : 200, headers });
 }
 
-function subscriptionRedirect(request) {
-  return NextResponse.redirect(new URL('/purchase_subscription', request.url));
-}
-
 export async function handleMediaRequest(request, { kind, rawId, action }) {
   const session = await getSession();
   const db = await getDb();
 
-  if (!session || !(await hasActiveSubscription(db, session.user_id))) {
-    return subscriptionRedirect(request);
-  }
+  if (!session) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
 
   const config = MEDIA_KINDS[kind];
   const itemId = Number(rawId);

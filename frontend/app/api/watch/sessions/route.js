@@ -45,15 +45,13 @@ export async function POST(request) {
     if (!movieId || !receiverId || receiverId === user.user_id) return NextResponse.json({ error: 'Choose a valid movie and friend.' }, { status: 400 });
 
     const db = await getDb();
-    const [movie, friend, subscription] = await Promise.all([
+    const [movie, friend] = await Promise.all([
       db.collection('movies').findOne({ id: movieId }, { projection: { id: 1, file_path: 1, video_url: 1 } }),
       db.collection('friends').findOne({ user_id: user.user_id, friend_id: receiverId }, { projection: { id: 1 } }),
-      db.collection('user_subscriptions').findOne({ user_id: user.user_id, end_date: { $gte: new Date() } }, { projection: { id: 1 } }),
     ]);
     if (!movie) return NextResponse.json({ error: 'Movie not found.' }, { status: 404 });
     if (typeof movie.file_path !== 'string' || !movie.file_path.trim()) return NextResponse.json({ error: 'This movie has no media file available to stream.' }, { status: 409 });
     if (!friend) return NextResponse.json({ error: 'You can invite friends only.' }, { status: 403 });
-    if (!subscription) return NextResponse.json({ error: 'An active subscription is required to host a watch session.' }, { status: 403 });
     const recipient = await db.collection('users').findOne({ id: receiverId }, { projection: { id: 1 } });
     if (!recipient) return NextResponse.json({ error: 'Friend not found.' }, { status: 404 });
 
