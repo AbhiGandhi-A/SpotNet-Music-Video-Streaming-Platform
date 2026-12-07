@@ -14,3 +14,10 @@ export function getDb() {
   }
   return globalForMongo.mongoClientPromise.then((client) => client.db(process.env.MONGODB_DB || 'spotnet'));
 }
+
+export async function nextSequence(db, name) {
+  const doc = await db
+    .collection('counters')
+    .findOneAndUpdate({ _id: name }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after' });
+  return Number(doc.seq);
+}
