@@ -10,8 +10,8 @@ test('default export is an HTTP server for serverless deployment', () => {
   assert.equal(typeof serverlessServer.createServer, 'function');
 });
 
-async function withServer(getDatabase, run) {
-  const server = createServer({ getDatabase });
+async function withServer(getDatabase, run, options = {}) {
+  const server = createServer({ getDatabase, ...options });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   try { await run(`http://127.0.0.1:${server.address().port}`); }
   finally { await new Promise((resolve) => server.close(resolve)); }
@@ -28,13 +28,34 @@ test('health and unsupported routes do not require a database', async () => {
 
 test('root redirects to the configured frontend', async () => {
   const previousOrigin = process.env.FRONTEND_ORIGIN;
-  process.env.FRONTEND_ORIGIN = 'https://spotnet.example';
+  process.env.FRONTEND_ORIGIN = 'spotnet.example';
   try {
     await withServer(() => { throw new Error('must not connect'); }, async (url) => {
       const response = await fetch(url, { redirect: 'manual' });
       assert.equal(response.status, 302);
       assert.equal(response.headers.get('location'), 'https://spotnet.example');
     });
+  } finally {
+    if (previousOrigin === undefined) delete process.env.FRONTEND_ORIGIN;
+    else process.env.FRONTEND_ORIGIN = previousOrigin;
+  }
+});
+
+test('Socket.IO allows configured frontend hostnames without a scheme', async () => {
+  const previousOrigin = process.env.FRONTEND_ORIGIN;
+  process.env.FRONTEND_ORIGIN = 'spotnet.example';
+  try {
+    await withServer(
+      async () => ({ collection() {} }),
+      async (url) => {
+        const response = await fetch(`${url}/socket.io/?EIO=4&transport=polling`, {
+          headers: { Origin: 'https://spotnet.example' },
+        });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('access-control-allow-origin'), 'https://spotnet.example');
+      },
+      { db: { collection() {} }, resolvePrincipal: async () => null }
+    );
   } finally {
     if (previousOrigin === undefined) delete process.env.FRONTEND_ORIGIN;
     else process.env.FRONTEND_ORIGIN = previousOrigin;

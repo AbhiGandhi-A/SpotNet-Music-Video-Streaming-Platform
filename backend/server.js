@@ -22,13 +22,23 @@ function send(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+function normalizeOrigins(value) {
+  return value.split(',').map((origin) => origin.trim()).filter(Boolean).map((origin) => {
+    const url = new URL(/^https?:\/\//i.test(origin) ? origin : `https://${origin}`);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Frontend origins must use HTTP or HTTPS');
+    return url.origin;
+  });
+}
+
 function createServer({ getDatabase, db, resolvePrincipal }) {
+  const configuredFrontend = process.env.FRONTEND_ORIGIN;
+  const allowedOrigins = normalizeOrigins(configuredFrontend || 'http://localhost:3000');
   const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/health') return send(res, 200, { status: 'ok' });
     if (url.pathname === '/') {
-      const frontendOrigin = process.env.FRONTEND_ORIGIN?.split(',')[0].trim();
+      const frontendOrigin = configuredFrontend ? allowedOrigins[0] : null;
       if (frontendOrigin) {
         res.writeHead(302, { Location: frontendOrigin, 'Cache-Control': 'no-store' });
         return res.end();
@@ -52,7 +62,6 @@ function createServer({ getDatabase, db, resolvePrincipal }) {
   });
 
   if (db && typeof resolvePrincipal === 'function') {
-    const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:3000').split(',').map((origin) => origin.trim()).filter(Boolean);
     const io = new SocketServer(server, {
       cors: { origin: allowedOrigins, methods: ['GET', 'POST'], credentials: false },
       maxHttpBufferSize: 1024 * 1024,
