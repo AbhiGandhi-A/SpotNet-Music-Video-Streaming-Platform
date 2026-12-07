@@ -1,16 +1,17 @@
-import { Roboto, Roboto_Mono } from 'next/font/google';
+import { Geist, Geist_Mono } from 'next/font/google';
+import { SiteHeader } from '../components/site-header';
 import './globals.css';
 
-const roboto = Roboto({ subsets: ['latin'], variable: '--font-roboto' });
-const robotoMono = Roboto_Mono({ subsets: ['latin'], variable: '--font-roboto-mono' });
+const geist = Geist({ subsets: ['latin'], variable: '--font-geist' });
+const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' });
 
 export const metadata = {
-  title: 'SpotNet | Movies and Songs',
-  description: 'Browse movies and songs on SpotNet.',
+  title: 'SpotNet | Movies and Music',
+  description: 'Stream movies and songs, build playlists, and watch together on SpotNet.',
 };
 
-export const viewport = { themeColor: '#121212' };
+export const viewport = { themeColor: '#0c1111' };
 
 export default function RootLayout({ children }) {
-  return <html lang="en" className={`bg-background ${roboto.variable} ${robotoMono.variable}`}><body className="font-sans">{children}</body></html>;
+  return <html lang="en" className={`bg-background ${geist.variable} ${geistMono.variable}`}><body className="font-sans"><SiteHeader />{children}</body></html>;
 }

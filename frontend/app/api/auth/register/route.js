@@ -57,14 +57,14 @@ export async function POST(request) {
     }
 
     await startTrialSubscription(userId);
-    await sendWelcomeEmail(email).catch((error) => console.error('Welcome email failed:', error));
+    await sendWelcomeEmail(email).catch(() => console.error('Welcome email delivery failed.'));
 
     return NextResponse.json(
       { message: 'Registration successful! You have a 7-day free trial.', redirectTo: '/login' },
       { status: 201 }
     );
-  } catch (error) {
-    console.error('Registration failed:', error);
+  } catch {
+    console.error('Registration failed.');
     return NextResponse.json({ error: 'An error occurred during registration.' }, { status: 500 });
   }
 }

@@ -1,4 +1,4 @@
-import { get } from '@vercel/blob';
+import { BlobNotFoundError, get, head } from '@vercel/blob';
 import { NextResponse } from 'next/server';
 import { upsertUserActivity } from './activity';
 import { getSession } from './auth';
@@ -36,17 +36,69 @@ function contentDisposition(filename) {
   return `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
-async function streamPrivateFile(pathname, { fallbackMime, downloadName }) {
-  const result = await get(pathname, { access: 'private' });
+function parseByteRange(value, size) {
+  if (typeof value !== 'string' || !Number.isSafeInteger(size) || size <= 0 || value.includes(',')) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(value.trim());
+  if (!match || (!match[1] && !match[2])) return null;
+  let start;
+  let end;
+  if (!match[1]) {
+    const suffixLength = Number(match[2]);
+    if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) return null;
+    start = Math.max(0, size - suffixLength);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] ? Number(match[2]) : size - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || end < start) return null;
+    end = Math.min(end, size - 1);
+  }
+  return { start, end };
+}
+
+async function streamPrivateFile(pathname, { fallbackMime, downloadName, rangeHeader }) {
+  let range = null;
+  if (rangeHeader) {
+    let metadata;
+    try {
+      metadata = await head(pathname, { access: 'private' });
+    } catch (error) {
+      if (error instanceof BlobNotFoundError) return null;
+      throw error;
+    }
+    range = parseByteRange(rangeHeader, metadata.size);
+    if (!range) {
+      return new Response(null, {
+        status: 416,
+        headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes */${metadata.size}`, 'Cache-Control': 'private, no-store' },
+      });
+    }
+  }
+
+  let result;
+  try {
+    result = await get(pathname, {
+      access: 'private',
+      ...(range ? { headers: { Range: `bytes=${range.start}-${range.end}` } } : {}),
+    });
+  } catch (error) {
+    if (error instanceof BlobNotFoundError) return null;
+    throw error;
+  }
   if (!result?.stream) return null;
 
   const headers = new Headers({
     'Content-Type': result.blob.contentType || fallbackMime,
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, no-store',
+    'Accept-Ranges': 'bytes',
   });
+  for (const name of ['content-length', 'content-range', 'last-modified', 'etag']) {
+    const value = result.headers.get(name);
+    if (value) headers.set(name, value);
+  }
   if (downloadName) headers.set('Content-Disposition', contentDisposition(downloadName));
-  return new Response(result.stream, { headers });
+  return new Response(result.stream, { status: result.headers.has('content-range') ? 206 : 200, headers });
 }
 
 function subscriptionRedirect(request) {
@@ -84,10 +136,16 @@ export async function handleMediaRequest(request, { kind, rawId, action }) {
     });
   }
 
-  const response = await streamPrivateFile(item.file_path, {
-    fallbackMime: config.fallbackMime,
-    downloadName: action === 'download' ? safeFilename(item.title, config.extension) : undefined,
-  });
+  let response;
+  try {
+    response = await streamPrivateFile(item.file_path, {
+      fallbackMime: config.fallbackMime,
+      downloadName: action === 'download' ? safeFilename(item.title, config.extension) : undefined,
+      rangeHeader: request.headers.get('range'),
+    });
+  } catch {
+    return NextResponse.json({ error: `${config.label} storage is temporarily unavailable` }, { status: 503 });
+  }
   if (!response) {
     return NextResponse.json({ error: `${config.label} file not found` }, { status: 404 });
   }

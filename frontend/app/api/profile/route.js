@@ -36,8 +36,8 @@ export async function PUT(request) {
 
     await updateUserProfile(session.username, update);
     return NextResponse.json({ message: 'Profile updated successfully!' });
-  } catch (error) {
-    console.error('Profile update failed:', error);
+  } catch {
+    console.error('Profile update failed.');
     return NextResponse.json({ error: 'Profile could not be updated.' }, { status: 500 });
   }
 }

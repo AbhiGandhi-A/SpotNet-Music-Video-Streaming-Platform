@@ -15,6 +15,26 @@ function formatTimestamp(date) {
   return date ? date.toLocaleString('en-US', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) : '';
 }
 
+export async function getSongDetails(songId) {
+  const db = await getDb();
+  const song = await db.collection('songs').findOne({ id: songId });
+  if (!song) return null;
+
+  const movie = song.movie_id
+    ? await db.collection('movies').findOne({ id: song.movie_id }, { projection: { id: 1, title: 1, thumbnail: 1 } })
+    : null;
+
+  return {
+    id: song.id,
+    title: song.title || song.song_name || 'Untitled song',
+    songName: song.song_name || song.title || 'Untitled song',
+    language: song.language || '',
+    category: song.category || '',
+    releaseDate: song.release_date || null,
+    movie: movie ? { id: movie.id, title: movie.title || '', posterDataUrl: posterDataUrl(movie.thumbnail) } : null,
+  };
+}
+
 export async function getMovieDetails(movieId) {
   const db = await getDb();
   const movie = await db.collection('movies').findOne({ id: movieId });

@@ -51,9 +51,10 @@ export function encodeSession(payload) {
 export function decodeSession(token) {
   if (typeof token !== 'string') return null;
   const [body, signature] = token.split('.');
-  if (!body || !signature || !safeEqual(signature, sign(body))) return null;
+  if (!body || !signature) return null;
 
   try {
+    if (!safeEqual(signature, sign(body))) return null;
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     if (typeof payload.user_id !== 'number' || typeof payload.username !== 'string') return null;
     return payload;

@@ -1,9 +1,35 @@
-:root { --background: #121212; --surface: #1e1e1e; --card: #2e2e2e; --foreground: #fff; --primary: #bb86fc; --secondary: #03dac6; }
+@import 'tailwindcss';
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--background);
+  --color-muted: var(--surface);
+  --color-muted-foreground: color-mix(in oklab, var(--foreground) 68%, var(--background));
+  --color-border: color-mix(in oklab, var(--foreground) 16%, var(--background));
+  --color-input: color-mix(in oklab, var(--foreground) 16%, var(--background));
+  --color-ring: var(--primary);
+  --font-sans: 'Geist', 'Geist Fallback';
+  --font-mono: 'Geist Mono', 'Geist Mono Fallback';
+  --radius-lg: 0.75rem;
+}
+
+:root {
+  --background: #0c1111;
+  --surface: #151d1d;
+  --card: #1d2927;
+  --foreground: #eef6f3;
+  --primary: #37c9a7;
+  --secondary: var(--primary);
+}
 * { box-sizing: border-box; }
 html.bg-background { background: var(--background); }
 body { margin: 0; background: var(--background); color: var(--foreground); line-height: 1.5; }
-.font-sans { font-family: var(--font-roboto), Arial, sans-serif; }
-.font-mono { font-family: var(--font-roboto-mono), monospace; }
+.font-sans { font-family: var(--font-geist), Arial, sans-serif; }
+.font-mono { font-family: var(--font-geist-mono), monospace; }
 a { color: inherit; }
 h1 { color: var(--primary); text-align: center; font-size: 2rem; }
 main { padding-bottom: 100px; }
@@ -26,7 +52,7 @@ button:hover { background: var(--secondary); color: var(--background); }
 .auth-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 16px 48px; }
 .auth-banner { position: relative; width: min(100%, 900px); height: 180px; border-radius: 10px; overflow: hidden; }
 .auth-banner img { width: 100%; height: 100%; object-fit: cover; }
-.auth-banner-title { position: absolute; inset: auto 0 16px; margin: 0; text-align: center; font-size: 2.5rem; font-weight: 700; color: var(--primary); text-shadow: 0 2px 8px #000; }
+.auth-banner-title { position: absolute; inset: auto 0 16px; margin: 0; text-align: center; font-size: 2.5rem; font-weight: 700; color: var(--primary); text-shadow: 0 2px 8px var(--background); }
 .auth-card { width: min(100%, 420px); background: var(--surface); border-radius: 10px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .auth-form { display: flex; flex-direction: column; gap: 12px; }
 .auth-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
@@ -35,7 +61,7 @@ button:hover { background: var(--secondary); color: var(--background); }
 .auth-form button:disabled { opacity: 0.6; cursor: progress; }
 .auth-links { margin: 0; text-align: center; }
 .form-message { margin: 0; padding: 10px 12px; border-radius: 5px; background: var(--card); text-align: center; }
-.form-message[data-tone='error'] { color: #cf6679; }
+.form-message[data-tone='error'] { color: var(--primary); }
 .form-message[data-tone='success'] { color: var(--secondary); }
 .dashboard { display: flex; flex-direction: column; gap: 24px; width: min(100%, 900px); margin: 0 auto; padding: 24px 16px 48px; }
 .profile-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; background: var(--surface); border-radius: 10px; padding: 20px; }
@@ -48,3 +74,10 @@ button:hover { background: var(--secondary); color: var(--background); }
 .dashboard-actions a { padding: 10px 18px; border-radius: 20px; background: var(--card); text-decoration: none; }
 .dashboard-actions a:hover { background: var(--primary); color: var(--background); }
 @media (max-width: 600px) { .filter-form form { flex-direction: column; align-items: stretch; } .card { width: min(100%, 320px); } }
+.site-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px clamp(16px, 4vw, 40px); border-bottom: 1px solid color-mix(in oklab, var(--foreground) 16%, var(--background)); background: var(--background); }
+.site-brand { display: flex; flex-direction: column; gap: 2px; color: var(--primary); font-size: 1.25rem; font-weight: 700; text-decoration: none; }
+.site-brand span { color: color-mix(in oklab, var(--foreground) 68%, var(--background)); font-size: 0.75rem; font-weight: 400; }
+.site-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+.site-nav a { border-radius: 999px; padding: 8px 12px; color: var(--foreground); font-size: 0.875rem; text-decoration: none; }
+.site-nav a:hover, .site-nav a:focus-visible { background: var(--surface); color: var(--primary); }
+@media (max-width: 700px) { .site-header { align-items: flex-start; flex-direction: column; gap: 10px; } .site-nav { justify-content: flex-start; } }

@@ -15,7 +15,7 @@ export default async function Catalog({ kind, filters }) {
     </form></div>
     {!data ? <p role="status" className="message">The catalog is temporarily unavailable. Please try again later.</p> : entries.length === 0 ? <p className="message">No {kind} found for the selected filters.</p> : <section className="catalog" aria-label={`${isMovies ? 'Movies' : 'Songs'} results`}>{entries.map((item) => <article className="card" key={item.id}>
       {item.thumbnail ? <img src={`data:image/jpeg;base64,${item.thumbnail}`} alt="" /> : null}
-      <h2>{item.title}</h2>
+      <h2><Link href={isMovies ? `/movie/${item.id}` : `/song/${item.id}`} className="underline underline-offset-4">{item.title}</Link></h2>
       {isMovies ? <p><strong>Region:</strong> {data.regions.find((region) => region.id === item.region_id)?.name || 'No region specified'}</p> : <p><strong>Category:</strong> {item.category || 'Not specified'}</p>}
       <p><strong>Language:</strong> {item.language || 'Not specified'}</p>
       <p><strong>Release Date:</strong> {item.release_date ? String(item.release_date).slice(0, 10) : 'Not specified'}</p>

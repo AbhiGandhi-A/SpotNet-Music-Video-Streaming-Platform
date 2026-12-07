@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 
 export function SongList({ songs }) {
   const [activeSongId, setActiveSongId] = useState(null);
@@ -17,7 +18,7 @@ export function SongList({ songs }) {
         {songs.map((song) => (
           <li key={song.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 text-card-foreground">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="font-medium">{song.name}</span>
+              <Link href={`/song/${song.id}`} className="font-medium underline underline-offset-4">{song.name}</Link>
               <div className="flex gap-2">
                 <button
                   type="button"

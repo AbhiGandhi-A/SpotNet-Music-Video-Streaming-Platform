@@ -27,6 +27,14 @@ export default async function DashboardPage() {
       <nav className="dashboard-actions" aria-label="Account">
         <Link href="/movies_page">Movies</Link>
         <Link href="/songs_page">Songs</Link>
+        <Link href="/playlists">Playlists</Link>
+        <Link href="/friends">Friends</Link>
+        <Link href="/search">Search</Link>
+        <Link href="/notifications">Notifications</Link>
+        <Link href="/watch-together">Watch Together</Link>
+        <Link href={`/subscription_page/${encodeURIComponent(user.username)}`}>Subscription</Link>
+        <Link href="/purchase_subscription">Browse plans</Link>
+        {user.is_admin && <Link href="/admin">Admin dashboard</Link>}
         <Link href="/edit-profile">Edit profile</Link>
         <a href="/api/auth/logout">Log out</a>
       </nav>

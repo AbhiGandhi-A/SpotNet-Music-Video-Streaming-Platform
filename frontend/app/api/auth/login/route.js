@@ -29,8 +29,8 @@ export async function POST(request) {
       sessionCookieOptions
     );
     return response;
-  } catch (error) {
-    console.error('Login failed:', error);
+  } catch {
+    console.error('Login failed.');
     return NextResponse.json({ error: 'Login is temporarily unavailable.' }, { status: 503 });
   }
 }

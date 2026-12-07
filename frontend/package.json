@@ -11,11 +11,14 @@
     "node": ">=20.9.0"
   },
   "dependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
     "@vercel/blob": "^2.9.0",
     "mongodb": "^6.22.0",
     "next": "^16.0.0",
     "nodemailer": "^7.0.13",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "socket.io-client": "^4.8.4",
+    "tailwindcss": "^4.3.5"
   }
 }
